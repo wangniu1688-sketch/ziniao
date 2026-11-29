@@ -882,10 +882,22 @@ async fn ensure_proxy(app: &tauri::AppHandle, spec: &LaunchSpec) -> bool {
 
 /// candidate_proxy_paths 在与客户端同级目录 / PATH 里找 ziniao-proxy。
 fn candidate_proxy_paths(app: &tauri::AppHandle) -> Option<PathBuf> {
+    // Tauri 2 将 bundle.resources 中的文件安装到 Resource 目录。
+    // 先走官方资源解析器，避免安装后的 sidecar 位于 resources/sidecar
+    // 而旧逻辑只查 exe 同级目录时被漏掉，导致客户端静默回退直连。
+    if let Ok(path) = app
+        .path()
+        .resolve("sidecar/ziniao-proxy.exe", tauri::path::BaseDirectory::Resource)
+    {
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+
+    // 兼容便携部署、开发目录和显式加入 PATH 的场景。
     let mut names = vec!["ziniao-proxy".to_string(), "ziniao-proxy.exe".to_string()];
     if let Ok(cur) = std::env::current_exe() {
         if let Some(dir) = cur.parent() {
-            // 1) 与客户端同级 2) 安装包默认位置 resources 下的 sidecar/ 目录
             names.push(dir.join("ziniao-proxy.exe").to_string_lossy().to_string());
             names.push(
                 dir.join("sidecar")
@@ -898,7 +910,6 @@ fn candidate_proxy_paths(app: &tauri::AppHandle) -> Option<PathBuf> {
             }
         }
     }
-    let _ = app;
     names
         .into_iter()
         .find(|p| which_exists(std::path::Path::new(p)))
