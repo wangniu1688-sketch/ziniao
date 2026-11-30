@@ -19,8 +19,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
 mkdirSync(dist, { recursive: true });
 
-// dist/index.html 自带内联脚本（无外部依赖），直接复制即可
+// 主控页脚本独立成文件，避免 Tauri CSP 阻止内联 module 脚本
 copyFileSync(join(root, "index.html"), join(dist, "index.html"));
+copyFileSync(join(root, "src", "main.js"), join(dist, "main.js"));
 
 // 多 webview 原型探针页（探路用：验证子 webview 的 UA/注入脚本/profile 目录）
 copyFileSync(join(root, "probe.html"), join(dist, "probe.html"));
